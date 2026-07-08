@@ -12,6 +12,7 @@ enum class PostEffectType {
     Vignette,
     BoxFilter,
     GaussianFilter,
+	LuminanceBasedOutline,
     Count
 };
 

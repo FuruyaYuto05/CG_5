@@ -134,6 +134,11 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
         L"resources/shaders/GaussianFilter.PS.hlsl",
         pipelineStates_[static_cast<size_t>(PostEffectType::GaussianFilter)]
     );
+
+    CreatePipelineState(
+        L"resources/shaders/LuminanceBasedOutline.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::LuminanceBasedOutline)]
+    );
 }
 
 void PostEffect::PreDraw() {

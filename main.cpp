@@ -586,6 +586,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 				postEffect->SetEffect(PostEffectType::GaussianFilter);
 			}
 
+			if (input->Pushkey(DIK_6)) {
+				postEffect->SetEffect(PostEffectType::LuminanceBasedOutline);
+			}
 
 			//object3d->Update();
 

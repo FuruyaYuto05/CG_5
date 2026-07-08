@@ -25,6 +25,8 @@ public:
 	ID3D12Device* GetDevice() const { return device_.Get(); }
 	ID3D12GraphicsCommandList* GetCommandList() const { return commandList_.Get(); }
 
+	ID3D12Resource* GetDepthStencilResource() const { return depthStencilResource_.Get(); }
+
 	/// <summary>
 	/// バッファリソースの生成
 	/// </summary>
