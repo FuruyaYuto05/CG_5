@@ -565,6 +565,28 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 			//入力の更新  <= ❌ 初期化時に一度だけ呼ばれている
 			input->Update();
 
+			//postEffect切り替え
+			if (input->Pushkey(DIK_1)) {
+				postEffect->SetEffect(PostEffectType::CopyImage);
+			}
+
+			if (input->Pushkey(DIK_2)) {
+				postEffect->SetEffect(PostEffectType::Grayscale);
+			}
+
+			if (input->Pushkey(DIK_3)) {
+				postEffect->SetEffect(PostEffectType::Vignette);
+			}
+
+			if (input->Pushkey(DIK_4)) {
+				postEffect->SetEffect(PostEffectType::BoxFilter);
+			}
+
+			if (input->Pushkey(DIK_5)) {
+				postEffect->SetEffect(PostEffectType::GaussianFilter);
+			}
+
+
 			//object3d->Update();
 
 			// 更新

@@ -2,8 +2,18 @@
 #include <d3d12.h>
 #include <wrl.h>
 #include <cstdint>
+#include <array>
 
 class DirectXCommon;
+
+enum class PostEffectType {
+    CopyImage,
+    Grayscale,
+    Vignette,
+    BoxFilter,
+    GaussianFilter,
+    Count
+};
 
 class PostEffect {
 public:
@@ -27,6 +37,9 @@ public:
     /// </summary>
     void Draw();
 
+
+    void SetEffect(PostEffectType type) { currentEffect_ = type; }
+
 private:
     // DirectXCommonのポインタ
     DirectXCommon* dxCommon_ = nullptr;
@@ -44,4 +57,11 @@ private:
     // パイプライン生成用
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
+
+
+    void CreatePipelineState(const wchar_t* psFilePath, Microsoft::WRL::ComPtr<ID3D12PipelineState>& pipelineState);
+
+    PostEffectType currentEffect_ = PostEffectType::CopyImage;
+
+    std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>,static_cast<size_t>(PostEffectType::Count)> pipelineStates_;
 };

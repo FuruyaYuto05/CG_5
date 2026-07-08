@@ -110,53 +110,30 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
     // 4. PipelineState の作成
     // ==========================================
   
-    Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob = dxCommon_->CompileShader(
-        L"resources/shaders/Fullscreen.VS.hlsl",
-        L"vs_6_0"
+    CreatePipelineState(
+        L"resources/shaders/CopyImage.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::CopyImage)]
     );
-    assert(vertexShaderBlob != nullptr);
 
-    Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob = dxCommon_->CompileShader(
+    CreatePipelineState(
+        L"resources/shaders/Grayscale.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::Grayscale)]
+    );
+
+    CreatePipelineState(
+        L"resources/shaders/Vignette.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::Vignette)]
+    );
+
+    CreatePipelineState(
+        L"resources/shaders/BoxFilter.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::BoxFilter)]
+    );
+
+    CreatePipelineState(
         L"resources/shaders/GaussianFilter.PS.hlsl",
-        L"ps_6_0"
+        pipelineStates_[static_cast<size_t>(PostEffectType::GaussianFilter)]
     );
-    assert(pixelShaderBlob != nullptr);
-
-    D3D12_GRAPHICS_PIPELINE_STATE_DESC graphicsPipelineStateDesc{};
-    graphicsPipelineStateDesc.pRootSignature = rootSignature_.Get();
-
-  
-    graphicsPipelineStateDesc.InputLayout.pInputElementDescs = nullptr;
-    graphicsPipelineStateDesc.InputLayout.NumElements = 0;
-
-    graphicsPipelineStateDesc.VS = { vertexShaderBlob->GetBufferPointer(), vertexShaderBlob->GetBufferSize() };
-    graphicsPipelineStateDesc.PS = { pixelShaderBlob->GetBufferPointer(), pixelShaderBlob->GetBufferSize() };
-
-    // BlendState（そのまま上書き）
-    D3D12_BLEND_DESC blendDesc{};
-    blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-    graphicsPipelineStateDesc.BlendState = blendDesc;
-
-    // RasterizerState（裏面カリングなし）
-    D3D12_RASTERIZER_DESC rasterizerDesc{};
-    rasterizerDesc.CullMode = D3D12_CULL_MODE_NONE;
-    rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
-    graphicsPipelineStateDesc.RasterizerState = rasterizerDesc;
-
-    
-    D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
-    depthStencilDesc.DepthEnable = false;
-    graphicsPipelineStateDesc.DepthStencilState = depthStencilDesc;
-
-    graphicsPipelineStateDesc.NumRenderTargets = 1;
-    graphicsPipelineStateDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // SwapChainと同じフォーマット
-    graphicsPipelineStateDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-    graphicsPipelineStateDesc.SampleDesc.Count = 1;
-
-    graphicsPipelineStateDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-    hr = device->CreateGraphicsPipelineState(&graphicsPipelineStateDesc, IID_PPV_ARGS(&pipelineState_));
-    assert(SUCCEEDED(hr));
 }
 
 void PostEffect::PreDraw() {
@@ -217,7 +194,9 @@ void PostEffect::Draw() {
 
 
     commandList->SetGraphicsRootSignature(rootSignature_.Get());
-    commandList->SetPipelineState(pipelineState_.Get());
+    commandList->SetPipelineState(
+        pipelineStates_[static_cast<size_t>(currentEffect_)].Get()
+    );
 
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
@@ -228,4 +207,65 @@ void PostEffect::Draw() {
     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
     commandList->ResourceBarrier(1, &barrier);
+}
+
+void PostEffect::CreatePipelineState(
+    const wchar_t* psFilePath,
+    Microsoft::WRL::ComPtr<ID3D12PipelineState>& pipelineState)
+{
+    ID3D12Device* device = dxCommon_->GetDevice();
+
+    Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob = dxCommon_->CompileShader(
+        L"resources/shaders/Fullscreen.VS.hlsl",
+        L"vs_6_0"
+    );
+    assert(vertexShaderBlob != nullptr);
+
+    Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob = dxCommon_->CompileShader(
+        psFilePath,
+        L"ps_6_0"
+    );
+    assert(pixelShaderBlob != nullptr);
+
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC graphicsPipelineStateDesc{};
+    graphicsPipelineStateDesc.pRootSignature = rootSignature_.Get();
+
+    graphicsPipelineStateDesc.InputLayout.pInputElementDescs = nullptr;
+    graphicsPipelineStateDesc.InputLayout.NumElements = 0;
+
+    graphicsPipelineStateDesc.VS = {
+        vertexShaderBlob->GetBufferPointer(),
+        vertexShaderBlob->GetBufferSize()
+    };
+
+    graphicsPipelineStateDesc.PS = {
+        pixelShaderBlob->GetBufferPointer(),
+        pixelShaderBlob->GetBufferSize()
+    };
+
+    D3D12_BLEND_DESC blendDesc{};
+    blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    graphicsPipelineStateDesc.BlendState = blendDesc;
+
+    D3D12_RASTERIZER_DESC rasterizerDesc{};
+    rasterizerDesc.CullMode = D3D12_CULL_MODE_NONE;
+    rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
+    graphicsPipelineStateDesc.RasterizerState = rasterizerDesc;
+
+    D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
+    depthStencilDesc.DepthEnable = false;
+    graphicsPipelineStateDesc.DepthStencilState = depthStencilDesc;
+
+    graphicsPipelineStateDesc.NumRenderTargets = 1;
+    graphicsPipelineStateDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    graphicsPipelineStateDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+
+    graphicsPipelineStateDesc.SampleDesc.Count = 1;
+    graphicsPipelineStateDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
+
+    HRESULT hr = device->CreateGraphicsPipelineState(
+        &graphicsPipelineStateDesc,
+        IID_PPV_ARGS(&pipelineState)
+    );
+    assert(SUCCEEDED(hr));
 }
