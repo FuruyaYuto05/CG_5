@@ -590,6 +590,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 				postEffect->SetEffect(PostEffectType::LuminanceBasedOutline);
 			}
 
+			if (input->Pushkey(DIK_7)) {
+				postEffect->SetEffect(PostEffectType::DepthBasedOutline);
+			}
+
 			//object3d->Update();
 
 			// 更新

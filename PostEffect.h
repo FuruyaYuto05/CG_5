@@ -3,6 +3,7 @@
 #include <wrl.h>
 #include <cstdint>
 #include <array>
+#include "Math.h"
 
 class DirectXCommon;
 
@@ -13,6 +14,7 @@ enum class PostEffectType {
     BoxFilter,
     GaussianFilter,
 	LuminanceBasedOutline,
+    DepthBasedOutline,
     Count
 };
 
@@ -65,4 +67,12 @@ private:
     PostEffectType currentEffect_ = PostEffectType::CopyImage;
 
     std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>,static_cast<size_t>(PostEffectType::Count)> pipelineStates_;
+
+    struct Material
+    {
+        Math::Matrix4x4 projectionInverse;
+    };
+
+    Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
+    Material* materialData_ = nullptr;
 };

@@ -60,6 +60,27 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
     );
 
     // ==========================================
+// DepthTexture用SRVの作成
+// ==========================================
+    D3D12_SHADER_RESOURCE_VIEW_DESC depthTextureSrvDesc{};
+
+    // DepthBufferをShaderで読む用のFormat
+    depthTextureSrvDesc.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+    depthTextureSrvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    depthTextureSrvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+    depthTextureSrvDesc.Texture2D.MipLevels = 1;
+
+    // srvIndex + 1 に作る
+    D3D12_CPU_DESCRIPTOR_HANDLE depthSrvHandleCPU =
+        dxCommon_->GetSRVCPUDescriptorHandle(srvIndex + 1);
+
+    device->CreateShaderResourceView(
+        dxCommon_->GetDepthStencilResource(),
+        &depthTextureSrvDesc,
+        depthSrvHandleCPU
+    );
+
+    // ==========================================
      // 3. RootSignature の作成
      // ==========================================
     D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
@@ -68,30 +89,48 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
     // Texture用のディスクリプタレンジ（SRVを1つ使う）
     D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
     descriptorRange[0].BaseShaderRegister = 0;
-    descriptorRange[0].NumDescriptors = 1;
+    descriptorRange[0].NumDescriptors = 2;
     descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
     descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
     // RootParameter の設定
-    D3D12_ROOT_PARAMETER rootParameters[1] = {};
+    D3D12_ROOT_PARAMETER rootParameters[2] = {};
+
+    // 0番 : t0, t1 のSRV
     rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
     rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
     rootParameters[0].DescriptorTable.pDescriptorRanges = descriptorRange;
     rootParameters[0].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
 
+    // 1番 : b0 のConstantBuffer
+    rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    rootParameters[1].Descriptor.ShaderRegister = 0;
+
     descriptionRootSignature.pParameters = rootParameters;
     descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-    // Samplerの設定（画像をどう拡大縮小するか）
-    D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-    staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR; // 滑らかに補間
+    D3D12_STATIC_SAMPLER_DESC staticSamplers[2] = {};
+
+    // s0 : 通常用 Linear Sampler
+    staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
     staticSamplers[0].AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
     staticSamplers[0].AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
     staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
     staticSamplers[0].ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
     staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-    staticSamplers[0].ShaderRegister = 0; // s0 に紐づけ
+    staticSamplers[0].ShaderRegister = 0;
     staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+    // s1 : Depth用 Point Sampler
+    staticSamplers[1].Filter = D3D12_FILTER_MIN_MAG_MIP_POINT;
+    staticSamplers[1].AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    staticSamplers[1].AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    staticSamplers[1].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    staticSamplers[1].ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+    staticSamplers[1].MaxLOD = D3D12_FLOAT32_MAX;
+    staticSamplers[1].ShaderRegister = 1;
+    staticSamplers[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
     descriptionRootSignature.pStaticSamplers = staticSamplers;
     descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
@@ -105,6 +144,19 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
     }
     hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
     assert(SUCCEEDED(hr));
+
+    materialResource_ = dxCommon_->CreateBufferResource(sizeof(Material));
+
+    materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&materialData_));
+
+    Math::Matrix4x4 projectionMatrix = Math::MakePerspectiveFovMatrix(
+        0.45f,
+        float(WinApp::kClientWidth) / float(WinApp::kClientHeight),
+        0.1f,
+        100.0f
+    );
+
+    materialData_->projectionInverse = Math::Inverse(projectionMatrix);
 
     // ==========================================
     // 4. PipelineState の作成
@@ -138,6 +190,11 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
     CreatePipelineState(
         L"resources/shaders/LuminanceBasedOutline.PS.hlsl",
         pipelineStates_[static_cast<size_t>(PostEffectType::LuminanceBasedOutline)]
+    );
+
+    CreatePipelineState(
+        L"resources/shaders/DepthBasedOutline.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::DepthBasedOutline)]
     );
 }
 
@@ -183,12 +240,11 @@ void PostEffect::PostDraw() {
     commandList->RSSetScissorRects(1, &scissorRect);
 }
 
-void PostEffect::Draw() {
-
-
+void PostEffect::Draw()
+{
     ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
 
-
+    // RenderTextureをPixelShaderで読むために状態変更
     D3D12_RESOURCE_BARRIER barrier{};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
     barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
@@ -197,8 +253,17 @@ void PostEffect::Draw() {
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     commandList->ResourceBarrier(1, &barrier);
 
+    // DepthをPixelShaderで読むために状態変更
+    D3D12_RESOURCE_BARRIER depthBarrier{};
+    depthBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    depthBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+    depthBarrier.Transition.pResource = dxCommon_->GetDepthStencilResource();
+    depthBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+    depthBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    commandList->ResourceBarrier(1, &depthBarrier);
 
     commandList->SetGraphicsRootSignature(rootSignature_.Get());
+
     commandList->SetPipelineState(
         pipelineStates_[static_cast<size_t>(currentEffect_)].Get()
     );
@@ -207,11 +272,20 @@ void PostEffect::Draw() {
 
     commandList->SetGraphicsRootDescriptorTable(0, srvHandleGPU_);
 
+    // projectionInverse用のCBufferは次以降で必要
+    commandList->SetGraphicsRootConstantBufferView(1, materialResource_->GetGPUVirtualAddress());
+
     commandList->DrawInstanced(3, 1, 0, 0);
-  
+
+    // RenderTextureを次フレームでまた描画先に戻す
     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
     commandList->ResourceBarrier(1, &barrier);
+
+    // Depthを次フレームでまた書き込めるように戻す
+    depthBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    depthBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+    commandList->ResourceBarrier(1, &depthBarrier);
 }
 
 void PostEffect::CreatePipelineState(

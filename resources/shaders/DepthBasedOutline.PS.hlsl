@@ -42,11 +42,7 @@ static const float32_t2 kIndex3x3[3][3] =
     { { -1.0f, 1.0f }, { 0.0f, 1.0f }, { 1.0f, 1.0f } },
 };
 
-// RGBを輝度に変換する
-float32_t luminance(float32_t3 v)
-{
-    return dot(v, float32_t3(0.2125f, 0.7154f, 0.0721f));
-}
+
 
 PixelShaderOutput main(VertexShaderOutput input)
 {
@@ -64,17 +60,21 @@ PixelShaderOutput main(VertexShaderOutput input)
             float32_t2 texcoord = input.texcoord + kIndex3x3[x][y] * uvStepSize;
 
             float32_t ndcDepth = gDepthTexture.Sample(gSamplerPoint, texcoord);
-            
-            float32_t4 viewSpace = mul(float32_t4(0.0f, 0.0f, ndcDepth, 1.0f), gMaterial.projectionInverse);
+
+            float32_t4 viewSpace = mul(
+                float32_t4(0.0f, 0.0f, ndcDepth, 1.0f),
+                gMaterial.projectionInverse
+            );
+
             float32_t viewZ = viewSpace.z * rcp(viewSpace.w);
+
             difference.x += viewZ * kPrewittHorizontalKernel[x][y];
             difference.y += viewZ * kPrewittVerticalKernel[x][y];
-            
         }
     }
 
     float32_t weight = length(difference);
-    weight = saturate(weight);
+    weight = saturate(weight * 0.6f);
 
     PixelShaderOutput output;
     output.color.rgb = (1.0f - weight) * gtexture.Sample(gSampler, input.texcoord).rgb;
