@@ -602,16 +602,16 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 				postEffect->SetEffect(PostEffectType::Dissolve);
 			}
 
+			if (input->Pushkey(DIK_0)) {
+				postEffect->SetEffect(PostEffectType::Noise);
+			}
+
 			//object3d->Update();
 
 			// 更新
 			object3d_1->Update();
 			object3d_2->Update();
 			terrainObj->Update();
-
-			if (input->Pushkey(DIK_0)) {
-				OutputDebugStringA("Hit 0\n");
-			}
 
 			// [NEW] Sprite::Update() を呼び出す
 			sprite->Update();
@@ -637,6 +637,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 			ImGui_ImplDX12_NewFrame();
 			ImGui_ImplWin32_NewFrame();
 			ImGui::NewFrame();
+			postEffect->Update(ImGui::GetIO().DeltaTime);
 
 			//transform.rotate.y += 0.03f;
 		/*	Matrix4x4 worldMatrix = Math::MakeAffineMatrix(transform.scale, transform.rotate, transform.translate);

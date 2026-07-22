@@ -17,6 +17,7 @@ enum class PostEffectType {
     DepthBasedOutline,
     RadialBlur,
     Dissolve,
+    Noise,
     Count
 };
 
@@ -47,6 +48,11 @@ public:
     /// Call this between ImGui::Begin() and ImGui::End().
     /// </summary>
     void DrawImGui();
+
+    /// <summary>
+    /// Update time-dependent post-effect parameters.
+    /// </summary>
+    void Update(float deltaTime);
 
 
     void SetEffect(PostEffectType type) { currentEffect_ = type; }
@@ -83,7 +89,9 @@ private:
     {
         Math::Matrix4x4 projectionInverse;
         float dissolveThreshold;
-        float padding[3];
+        float time;
+        float noiseStrength;
+        float padding;
     };
 
     Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;

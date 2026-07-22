@@ -184,6 +184,8 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
 
     materialData_->projectionInverse = Math::Inverse(projectionMatrix);
     materialData_->dissolveThreshold = 0.5f;
+    materialData_->time = 0.0f;
+    materialData_->noiseStrength = 1.0f;
 
     // ==========================================
     // 4. PipelineState の作成
@@ -233,6 +235,16 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
         L"resources/shaders/Dissolve.PS.hlsl",
         pipelineStates_[static_cast<size_t>(PostEffectType::Dissolve)]
     );
+
+    CreatePipelineState(
+        L"resources/shaders/Noise.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::Noise)]
+    );
+}
+
+void PostEffect::Update(float deltaTime)
+{
+    materialData_->time += deltaTime;
 }
 
 void PostEffect::DrawImGui()
@@ -247,6 +259,7 @@ void PostEffect::DrawImGui()
         "DepthBasedOutline",
         "RadialBlur",
         "Dissolve",
+        "Noise",
     };
 
     int effectIndex = static_cast<int>(currentEffect_);
@@ -264,6 +277,16 @@ void PostEffect::DrawImGui()
         ImGui::SliderFloat(
             "Dissolve Threshold",
             &materialData_->dissolveThreshold,
+            0.0f,
+            1.0f,
+            "%.3f");
+    }
+
+    if (currentEffect_ == PostEffectType::Noise)
+    {
+        ImGui::SliderFloat(
+            "Noise Strength",
+            &materialData_->noiseStrength,
             0.0f,
             1.0f,
             "%.3f");
