@@ -15,6 +15,7 @@ enum class PostEffectType {
     GaussianFilter,
 	LuminanceBasedOutline,
     DepthBasedOutline,
+    RadialBlur,
     Count
 };
 

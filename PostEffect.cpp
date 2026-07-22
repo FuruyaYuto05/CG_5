@@ -196,6 +196,11 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
         L"resources/shaders/DepthBasedOutline.PS.hlsl",
         pipelineStates_[static_cast<size_t>(PostEffectType::DepthBasedOutline)]
     );
+
+    CreatePipelineState(
+        L"resources/shaders/RadialBlur.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::RadialBlur)]
+    );
 }
 
 void PostEffect::PreDraw() {

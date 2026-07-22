@@ -594,6 +594,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 				postEffect->SetEffect(PostEffectType::DepthBasedOutline);
 			}
 
+			if (input->Pushkey(DIK_8)) {
+				postEffect->SetEffect(PostEffectType::RadialBlur);
+			}
+
 			//object3d->Update();
 
 			// 更新
