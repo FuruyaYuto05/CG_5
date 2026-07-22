@@ -16,6 +16,7 @@ enum class PostEffectType {
 	LuminanceBasedOutline,
     DepthBasedOutline,
     RadialBlur,
+    Dissolve,
     Count
 };
 
@@ -41,6 +42,12 @@ public:
     /// </summary>
     void Draw();
 
+    /// <summary>
+    /// Draw controls for selecting the post effect and editing its parameters.
+    /// Call this between ImGui::Begin() and ImGui::End().
+    /// </summary>
+    void DrawImGui();
+
 
     void SetEffect(PostEffectType type) { currentEffect_ = type; }
 
@@ -50,6 +57,9 @@ private:
 
     // レンダーターゲットテクスチャのリソース
     Microsoft::WRL::ComPtr<ID3D12Resource> renderTextureResource_;
+
+    // Noise texture used by the dissolve pixel shader.
+    Microsoft::WRL::ComPtr<ID3D12Resource> dissolveMaskTextureResource_;
 
     // RTVのハンドル
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandleCPU_{};
@@ -72,6 +82,8 @@ private:
     struct Material
     {
         Math::Matrix4x4 projectionInverse;
+        float dissolveThreshold;
+        float padding[3];
     };
 
     Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;

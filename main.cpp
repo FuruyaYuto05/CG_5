@@ -598,6 +598,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 				postEffect->SetEffect(PostEffectType::RadialBlur);
 			}
 
+			if (input->Pushkey(DIK_9)) {
+				postEffect->SetEffect(PostEffectType::Dissolve);
+			}
+
 			//object3d->Update();
 
 			// 更新
@@ -650,6 +654,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 			ImGui::ShowDemoWindow();
 
 			ImGui::Begin("Settings");
+			postEffect->DrawImGui();
+			ImGui::Separator();
 			//ImGui::ColorEdit4("material", &materialData->x, ImGuiColorEditFlags_AlphaPreview);
 			
 			//ImGui::DragFloat3("Object rotate.y", &transform.rotate.x, 0.1f);

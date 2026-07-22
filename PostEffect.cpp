@@ -3,6 +3,7 @@
 #include "WinApp.h"       
 #include <cassert>
 #include "Math.h"
+#include "externals/imgui/imgui.h"
 
 void PostEffect::Initialize(DirectXCommon* dxCommon) {
     assert(dxCommon);
@@ -80,6 +81,31 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
         depthSrvHandleCPU
     );
 
+    // Load the dissolve mask and place its SRV next to t0 and t1.
+    DirectX::ScratchImage dissolveMaskMipImages =
+        dxCommon_->LoadTexture("resources/noise0.png");
+    const DirectX::TexMetadata& dissolveMaskMetadata =
+        dissolveMaskMipImages.GetMetadata();
+
+    dissolveMaskTextureResource_ =
+        dxCommon_->CreateTextureResource(dissolveMaskMetadata);
+    dxCommon_->UploadTextureData(
+        dissolveMaskTextureResource_, dissolveMaskMipImages);
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC dissolveMaskSrvDesc{};
+    dissolveMaskSrvDesc.Format = dissolveMaskMetadata.format;
+    dissolveMaskSrvDesc.Shader4ComponentMapping =
+        D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    dissolveMaskSrvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+    dissolveMaskSrvDesc.Texture2D.MipLevels =
+        static_cast<UINT>(dissolveMaskMetadata.mipLevels);
+
+    device->CreateShaderResourceView(
+        dissolveMaskTextureResource_.Get(),
+        &dissolveMaskSrvDesc,
+        dxCommon_->GetSRVCPUDescriptorHandle(srvIndex + 2)
+    );
+
     // ==========================================
      // 3. RootSignature の作成
      // ==========================================
@@ -89,7 +115,7 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
     // Texture用のディスクリプタレンジ（SRVを1つ使う）
     D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
     descriptorRange[0].BaseShaderRegister = 0;
-    descriptorRange[0].NumDescriptors = 2;
+    descriptorRange[0].NumDescriptors = 3;
     descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
     descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
@@ -157,6 +183,7 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
     );
 
     materialData_->projectionInverse = Math::Inverse(projectionMatrix);
+    materialData_->dissolveThreshold = 0.5f;
 
     // ==========================================
     // 4. PipelineState の作成
@@ -201,6 +228,46 @@ void PostEffect::Initialize(DirectXCommon* dxCommon) {
         L"resources/shaders/RadialBlur.PS.hlsl",
         pipelineStates_[static_cast<size_t>(PostEffectType::RadialBlur)]
     );
+
+    CreatePipelineState(
+        L"resources/shaders/Dissolve.PS.hlsl",
+        pipelineStates_[static_cast<size_t>(PostEffectType::Dissolve)]
+    );
+}
+
+void PostEffect::DrawImGui()
+{
+    static const char* kEffectNames[] = {
+        "CopyImage",
+        "Grayscale",
+        "Vignette",
+        "BoxFilter",
+        "GaussianFilter",
+        "LuminanceBasedOutline",
+        "DepthBasedOutline",
+        "RadialBlur",
+        "Dissolve",
+    };
+
+    int effectIndex = static_cast<int>(currentEffect_);
+    if (ImGui::Combo(
+        "Post Effect",
+        &effectIndex,
+        kEffectNames,
+        static_cast<int>(PostEffectType::Count)))
+    {
+        currentEffect_ = static_cast<PostEffectType>(effectIndex);
+    }
+
+    if (currentEffect_ == PostEffectType::Dissolve)
+    {
+        ImGui::SliderFloat(
+            "Dissolve Threshold",
+            &materialData_->dissolveThreshold,
+            0.0f,
+            1.0f,
+            "%.3f");
+    }
 }
 
 void PostEffect::PreDraw() {
